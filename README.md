@@ -1,4 +1,6 @@
-# 本地发布与离线授权工具
+# Fangcun-Release · 本地发布与离线授权工具
+
+[下载 v1.0.0](https://github.com/agtaguero/Fangcun-Release/releases/tag/v1.0.0) · [更新日志](CHANGELOG.md) · [开发文档](docs/DEVELOPMENT.md) · [路线图](docs/ROADMAP.md) · [CI](https://github.com/agtaguero/Fangcun-Release/actions/workflows/ci.yml)
 
 用于 Linux 桌面应用的交付验收。只使用 Python 标准库和系统 OpenSSL。可以在没有网络的机器上生成发布清单、核对文件、签发许可证，或验证独立的离线更新包。工具不会启动交付程序、解压安装、替换应用或联系服务器。
 
@@ -8,28 +10,38 @@
 
 ## 1. 环境和快速上手
 
-需要 Linux、Python 3.10 或以上、OpenSSL 3 及可用的 `/proc/self/fd`。生成未签名清单和无签名核验不调用 OpenSSL。测试环境为 Python 3.12、OpenSSL 3.5。以下命令从含有 `infra/` 和 `release/` 的上级目录执行。单独使用本工程时，把 `python3 infra/release.py` 改为 `python3 release.py`，并调整文件路径。
+本工具的独立版本为 **v1.0.0**。以下示例中的 `1.1.0`、`2.0.0` 均为待验收产品的版本。工具与示例产品可分别升级。
+
+需要 Linux、Python 3.10 或以上。签名、验签和许可证功能还需要 OpenSSL 3 及可用的 `/proc/self/fd`。无需安装第三方 Python 依赖。
+
+从 [GitHub Releases](https://github.com/agtaguero/Fangcun-Release/releases) 下载同一版本的 `Fangcun-Release-1.0.0-source.zip` 和 `SHA256SUMS`，放在同一目录。先检查下载内容是否完整，再解压。已克隆本仓库时直接在仓库根目录运行 `python3 release.py --help`。
 
 ```bash
 python3 --version
 openssl version
-python3 infra/release.py --help
+sha256sum --check SHA256SUMS &&
+  python3 -m zipfile -e Fangcun-Release-1.0.0-source.zip . &&
+  cd Fangcun-Release-1.0.0 &&
+  python3 release.py --help
 ```
 
-### 给现有 2.0.0 目录生成未签名清单
+### 用一个示例文件完成验收
 
-先把待交付的成品、客户包、源代码归档和说明文件全部放入发行目录。确认目录内没有密钥或业务数据，再执行以下命令。已有同名输出时默认中止，明确重新生成时给相应写入命令增加 `--replace`。
+下列命令在临时目录中创建一份说明文件，生成清单、校验文件与 HTML 报告。无需准备应用程序或密钥。实际交付时把 `DIST` 指向已备齐交付物的目录，确认其中没有密钥或业务数据。已有同名输出时默认中止，明确需要重新生成时给相应写入命令增加 `--replace`。
 
 ```bash
-DIST=release/v2.0.0
-python3 infra/release.py manifest "$DIST" \
+WORK=$(mktemp -d)
+DIST="$WORK/v2.0.0"
+mkdir "$DIST"
+printf '%s\n' '方寸演示文件' > "$DIST/说明.txt"
+python3 release.py manifest "$DIST" \
   --product fangcun --version 2.0.0 --platform linux-x86_64
-python3 infra/release.py checksums "$DIST" --allow-unsigned
-python3 infra/release.py verify "$DIST" \
+python3 release.py checksums "$DIST" --allow-unsigned
+python3 release.py verify "$DIST" \
   --product fangcun --version 2.0.0 --platform linux-x86_64 --allow-unsigned
-python3 infra/release.py report "$DIST" --allow-unsigned \
+python3 release.py report "$DIST" --allow-unsigned \
   --product fangcun --version 2.0.0 --platform linux-x86_64 \
-  -o release/v2.0.0-report.html
+  -o "$WORK/v2.0.0-report.html"
 (cd "$DIST" && sha256sum --check SHA256SUMS)
 ```
 
@@ -39,13 +51,14 @@ python3 infra/release.py report "$DIST" --allow-unsigned \
 - 以上三个名称在目录根部保留，其余所有普通文件均须入清单。**报告和更新包务必输出到交付目录之外**，避免递归引用。报告扩展名可选 `.html` 或 `.json`。HTML 无脚本、无外部资源，可直接离线打开或打印。
 - 增删或修改任何交付物后，请在新的发行目录重新生成清单、签名、校验文件与报告。不要依赖旧报告核验新文件。
 
-### 只读核验上一版
+### 用外置清单核验只读目录
 
-下列命令读取已有 `release/v1.1.0` 和工程内的外置清单，不在发行目录写入文件。示例目录里包含 11 个交付文件，合计 235,945,920 字节，另有旧版 `SHA256SUMS`。
+仓库仅附带方寸 1.1.0 的清单和报告示例。若已单独取得该清单列出的 11 个原始文件（合计 235,945,920 字节），请将 `PREVIOUS` 改为它们所在的目录。以下命令不会向交付目录写入文件。
 
 ```bash
-python3 infra/release.py verify release/v1.1.0 \
-  --manifest infra/examples/fangcun-1.1.0.json \
+PREVIOUS=/path/to/fangcun-1.1.0
+python3 release.py verify "$PREVIOUS" \
+  --manifest examples/fangcun-1.1.0.json \
   --allow-unsigned --product fangcun --version 1.1.0 --platform linux-x86_64
 ```
 
@@ -62,20 +75,19 @@ python3 infra/release.py verify release/v1.1.0 \
 ```bash
 RELEASE_PRIV=/secure/signing/release-private.pem
 RELEASE_PUB=/trusted-publishers/release-public.pem
-python3 infra/release.py fingerprint --public-key "$RELEASE_PUB"
+python3 release.py fingerprint --public-key "$RELEASE_PUB"
 ```
 
 公钥指纹取 DER 格式 SubjectPublicKeyInfo 的 SHA-256。首次信任和更换公钥时，应重新核对指纹。不要使用刚下载的未验证压缩包内自带的公钥建立信任。
 
 ### 签名目录
 
-在生成 `RELEASE.json` 后、生成最终 `SHA256SUMS` 前签名。已执行未签名示例时，给 `checksums` 增加 `--replace` 刷新校验文件。签名动作会重读所有文件，签名后再用导出的公钥复验。
+沿用快速上手中的 `WORK` 和 `DIST`。在生成 `RELEASE.json` 后、生成最终 `SHA256SUMS` 前签名。已执行未签名示例时，给 `checksums` 增加 `--replace` 刷新校验文件。签名动作会重读所有文件，签名后再用导出的公钥复验。
 
 ```bash
-DIST=release/v2.0.0
-python3 infra/release.py sign "$DIST" --private-key "$RELEASE_PRIV"
-python3 infra/release.py checksums "$DIST" --public-key "$RELEASE_PUB" --replace
-python3 infra/release.py verify "$DIST" --public-key "$RELEASE_PUB" \
+python3 release.py sign "$DIST" --private-key "$RELEASE_PRIV"
+python3 release.py checksums "$DIST" --public-key "$RELEASE_PUB" --replace
+python3 release.py verify "$DIST" --public-key "$RELEASE_PUB" \
   --product fangcun --version 2.0.0 --platform linux-x86_64
 ```
 
@@ -91,7 +103,7 @@ openssl pkeyutl -verify -rawin -pubin -inkey "$RELEASE_PUB" \
 随目标文件一起交付 `RELEASE.json` 和 `RELEASE.sig`。客户机提前持有可信公钥即可核验目标文件，其他发行文件可以不在客户机上。
 
 ```bash
-python3 infra/release.py verify-file ./Fangcun-2.0.0-x86_64.AppImage \
+python3 release.py verify-file ./Fangcun-2.0.0-x86_64.AppImage \
   --manifest ./RELEASE.json --public-key "$RELEASE_PUB" \
   --product fangcun --platform linux-x86_64 --version 2.0.0
 ```
@@ -103,9 +115,9 @@ python3 infra/release.py verify-file ./Fangcun-2.0.0-x86_64.AppImage \
 需要签名目录和可信公钥。不接受未签名更新包，不会自动更新任何设备。建议只把需要发给客户的应用和说明放入专门的更新目录，再为该目录单独生成清单并签名。不要把销售素材、运营工具和密钥混入更新包。
 
 ```bash
-python3 infra/release.py bundle "$DIST" --public-key "$RELEASE_PUB" \
-  --output release/fangcun-2.0.0.update.zip
-python3 infra/release.py check-update release/fangcun-2.0.0.update.zip \
+python3 release.py bundle "$DIST" --public-key "$RELEASE_PUB" \
+  --output "$WORK/fangcun-2.0.0.update.zip"
+python3 release.py check-update "$WORK/fangcun-2.0.0.update.zip" \
   --public-key "$RELEASE_PUB" --product fangcun --platform linux-x86_64 --current 1.1.0
 ```
 
@@ -121,12 +133,12 @@ python3 infra/release.py check-update release/fangcun-2.0.0.update.zip \
 LICENSE_PRIV=/secure/signing/license-private.pem
 LICENSE_PUB=/trusted-publishers/license-public.pem
 
-python3 infra/release.py license-issue --private-key "$LICENSE_PRIV" \
+python3 release.py license-issue --private-key "$LICENSE_PRIV" \
   --product fangcun --subject order-2026-demo \
   --right export.pdf --right ocr --expires 2030-12-31 \
   --output ./order-2026-demo.license.json
 
-python3 infra/release.py license-verify ./order-2026-demo.license.json \
+python3 release.py license-verify ./order-2026-demo.license.json \
   --public-key "$LICENSE_PUB" --product fangcun \
   --subject order-2026-demo --require export.pdf --require ocr
 ```
@@ -134,14 +146,16 @@ python3 infra/release.py license-verify ./order-2026-demo.license.json \
 - 永久许可将 `--expires 2030-12-31` 替换为 `--perpetual`。两者必须且只能选一个。按 UTC 日期判断有效期，签发日和到期日当天有效。过期、尚未生效、产品不符、权限不足、公钥错误或内容遭到篡改都会失败。
 - 每张许可证使用随机编号。最多 64 个不重复的权限项，建议使用稳定的小写标识。签发时重复 `--right` 添加权限，核验时重复 `--require` 要求具备全部指定权限。
 - 签名覆盖 `license` 对象的规范化 UTF-8 字节，按字段排序、保留 Unicode、无额外空格、末尾一个换行。`proof` 保存算法、公钥指纹和标准 Base64 签名。验签时拒绝重复 JSON 字段及未知结构。
-- 离线许可证依赖本机时钟，无法单独防止系统时钟回拨、共享许可证、离线撤销或客户端被修改。工具不采集设备信息，不包含授权服务器，不会擅自禁用用户程序。是否把验签接入产品、哪些功能要求授权，由应用开发者决定。
+- 离线许可证依赖本机时钟，无法单独防止系统时钟回拨、共享许可证或客户端被修改，也不支持离线撤销。工具不采集设备信息，不包含授权服务器，不会擅自禁用用户程序。是否把验签接入产品、哪些功能要求授权，由应用开发者决定。
 
 ## 5. 自动化与限制
 
+下例使用快速上手中的未签名目录。目录签名后请将 `--allow-unsigned` 改为 `--public-key "$RELEASE_PUB"`。
+
 ```bash
-python3 infra/release.py --json verify release/v2.0.0 \
+python3 release.py --json verify "$DIST" \
   --allow-unsigned --product fangcun --platform linux-x86_64 --version 2.0.0
-(cd infra && python3 -m unittest discover -v)
+python3 -m unittest discover -v
 ```
 
 - 命令成功返回 0，校验或读写失败返回 1，参数错误返回 2。`--json` 置于子命令之前。自动化流程必须检查进程退出码。失败时工具不会覆盖原有的成功报告，流水线请使用唯一的输出路径。
@@ -149,3 +163,7 @@ python3 infra/release.py --json verify release/v2.0.0 \
 - 支持 1 至 8192 个普通文件，路径长度最多 512 UTF-8 字节，层级最多 32 层，要求 NFC 文件名和无大小写碰撞。拒绝符号链接、硬链接、管道、特殊文件、可疑密钥名称及明显 PEM 私钥头。空目录、权限、扩展属性和时间戳不纳入文件清单。
 - 打包前务必人工确认交付范围。校验工具把已有压缩包视为普通文件，不递归扫描里面的依赖、代码或秘密。校验通过只说明内容符合清单，目标平台也是由发布者声明。兼容性、许可证合规、功能自检和安全审计仍需单独完成。
 - 验收期间保持交付目录静止，用可信的本地工具及独立公钥复验。私钥、许可证和测试密钥均不要加入版本库。
+
+## 项目维护
+
+[开发指南](docs/DEVELOPMENT.md) · [路线图](docs/ROADMAP.md) · [贡献流程](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [发布流程](docs/RELEASING.md) · [更新日志](CHANGELOG.md)
