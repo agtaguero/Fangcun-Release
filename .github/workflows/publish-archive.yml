@@ -1,0 +1,69 @@
+name: Publish verified v1.0.0 archive
+on:
+  push:
+    branches: [downloads-v1.0.0]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-v1.0.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'agtaguero/Fangcun-Release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Verify all archived assets
+        shell: bash
+        run: |
+          echo 'f623ecdba10d44916fb6136c54ebccced1e0356e319ea6d2f241fe3a4e3c9ede  SHA256SUMS' | sha256sum --strict -c -
+          sha256sum --strict -c SHA256SUMS
+      - name: Check tag, attach missing files, verify digests and publish
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json,os,subprocess
+          from pathlib import Path
+          def require(test, reason):
+              if not test:
+                  raise SystemExit(reason)
+          def api(path, *options):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+path,*options]))
+          repo = os.environ['GITHUB_REPOSITORY']
+          tag = 'v1.0.0'
+          endpoint = 'releases/485818115'
+          files = {name: 'sha256:' + sha for sha, name in
+                   (line.split('  ', 1) for line in Path('SHA256SUMS').read_text().splitlines())}
+          files['SHA256SUMS'] = 'sha256:f623ecdba10d44916fb6136c54ebccced1e0356e319ea6d2f241fe3a4e3c9ede'
+          def verify():
+              require(api('commits/' + tag)['sha'] == 'b291002f3a26c7facf666f870b25d08152c54167', 'Tag mismatch')
+              data = api(endpoint)
+              require(data['tag_name'] == tag and data['name'] == 'Fangcun-Release v1.0.0' and
+                      not data['prerelease'], 'Unexpected release')
+              attached = set()
+              for a in data['assets']:
+                  name = a['name']
+                  require(name in files and a['state'] == 'uploaded' and
+                          a.get('digest') == files[name] and a['size'] == Path(name).stat().st_size,
+                          'Unexpected release asset or digest ' + name)
+                  attached.add(name)
+              return data['draft'], sorted(files.keys() - attached)
+          draft, missing = verify()
+          if draft and missing:
+              subprocess.run(['gh','release','upload',tag,'--repo',repo,*missing],check=True)
+          draft, missing = verify()
+          require(not missing, 'Incomplete release')
+          if draft:
+              api(endpoint,'--method','PATCH','-F','draft=false','-f','make_latest=true')
+          require(verify() == (False, []), 'Public release verification failed')
+          print('Verified', tag, len(files), 'release assets')
