@@ -1,0 +1,17 @@
+name: 功能建议
+description: 描述工作中遇到的具体困难
+title: "[Feature] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 当前流程和困难
+      description: 请使用虚构数据说明在什么场景下会遇到这个问题。
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 希望怎样操作，如何判断成功
+    validations:
+      required: true

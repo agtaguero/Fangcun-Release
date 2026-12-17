@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} 测试
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: 检查运行环境并执行测试
+        run: |
+          openssl version | grep '^OpenSSL 3\.'
+          test -d /proc/self/fd
+          python -m unittest discover -v
+
+  build:
+    name: 打包并核验源码包
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 按版本号构建源码包
+        shell: bash
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          fi
+          root="Fangcun-Release-$version"
+          archive="$root-source.zip"
+          mkdir dist
+          git archive --format=zip --prefix="$root/" --output="dist/$archive" HEAD
+          cd dist
+          sha256sum "$archive" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          python -m zipfile -e "$archive" "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/$root"
+          python release.py --help
+          mkdir sample
+          cp VERSION sample/
+          python release.py manifest sample --product demo --version "$version" --platform linux-x86_64
+          python release.py verify sample --allow-unsigned --product demo --version "$version" --platform linux-x86_64
+      - name: 保存源码包与校验文件
+        uses: actions/upload-artifact@v4
+        with:
+          name: source
+          path: |
+            dist/Fangcun-Release-*-source.zip
+            dist/SHA256SUMS
+          if-no-files-found: error

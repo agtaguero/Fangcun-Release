@@ -1,0 +1,25 @@
+name: 故障反馈
+description: 用最小模拟样例描述可复现的问题
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 版本、操作系统和运行环境
+      description: 请提供版本号或提交号，以及系统版本、架构、浏览器或 Python 版本。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 用模拟数据复现的步骤
+      description: 请勿上传真实业务数据、个人资料或密钥。安全漏洞请先阅读 SECURITY.md。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期和实际结果
+      description: 附上已经脱敏的错误摘要。
+    validations:
+      required: true

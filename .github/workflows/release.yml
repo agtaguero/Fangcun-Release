@@ -1,0 +1,69 @@
+name: Release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check version and tag
+        shell: bash
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: source
+          path: dist
+      - name: Verify sources and publish only a new version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          tag="$GITHUB_REF_NAME"
+          version=${tag#v}
+          repo="$GITHUB_REPOSITORY"
+          name=${repo#*/}
+          files=("$name-$version-source.zip")
+          if [[ "$name" == Fangcun-Web ]]; then
+            files+=("$name-$version.html" Fangcun-Web-LICENSE.txt)
+          fi
+          sha256sum "${files[@]}" | cmp - SHA256SUMS
+          [[ "$(unzip -z "${files[0]}" | tail -1)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$repo/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > "$RUNNER_TEMP/tags"
+          if grep -Fxq "$tag" "$RUNNER_TEMP/tags"; then
+            echo "Release or draft already exists for $tag" >&2
+            exit 1
+          fi
+          gh release create "$tag" --repo "$repo" --verify-tag --draft --title "$name $tag" \
+            --notes "更新记录 https://github.com/$repo/blob/$tag/CHANGELOG.md" "${files[@]}" SHA256SUMS
+          [[ "$(gh api "repos/$repo/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh release edit "$tag" --repo "$repo" --draft=false

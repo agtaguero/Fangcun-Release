@@ -1,0 +1,13 @@
+* text=auto
+*.sh text eol=lf
+AppRun text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.csv -text
+*.traineddata binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.woff2 binary
