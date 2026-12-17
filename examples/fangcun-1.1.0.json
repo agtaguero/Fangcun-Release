@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "bytes": 99705375,
+      "path": "Fangcun-1.1.0-customer.zip",
+      "sha256": "7628e5ab27fa05095693920f6e9c2513fcdaf9042bf3af3598d4f406e32a390a"
+    },
+    {
+      "bytes": 1350007,
+      "path": "Fangcun-1.1.0-sales.zip",
+      "sha256": "554c152531a1c1f7f003c85557d9cf0e3980d03807121c6abc39a937036abc7d"
+    },
+    {
+      "bytes": 68507776,
+      "path": "Fangcun-1.1.0-x86_64.AppImage",
+      "sha256": "3835770b067187b5ef77380f21842c04c53b24e2af83efa8832c8abd9bc82823"
+    },
+    {
+      "bytes": 1298392,
+      "path": "THIRD-PARTY-NOTICES.txt",
+      "sha256": "1ebaaf70b838d52414f3227fbd64250b51f418ffee17ac657c6b516d99aa87ef"
+    },
+    {
+      "bytes": 17029006,
+      "path": "fangcun-media-source-7.1.6.tar.gz",
+      "sha256": "824a56e233e43d43a3864a95d4a04102e1018fa3501c14161c3b8d8295a7ad3b"
+    },
+    {
+      "bytes": 19709294,
+      "path": "fangcun-ocr-upstream-5.5.4.tar.gz",
+      "sha256": "a7b45e551eeca1957de2463220f559e7e41100adad747c644d0151a583120cae"
+    },
+    {
+      "bytes": 13516800,
+      "path": "fangcun-runtime-sources.tar",
+      "sha256": "41ccde46157b37455f2b945f125198ce69f39e76a13da2dc7d6f7e1219bef5ab"
+    },
+    {
+      "bytes": 7418892,
+      "path": "linux-suite.zip",
+      "sha256": "0d5443e9e254d3cc8299f047d97deb977ed277fbd61a57b4d881911b33e9e399"
+    },
+    {
+      "bytes": 5838566,
+      "path": "office.zip",
+      "sha256": "bcd893828177a4910e7a8f40ab43f585ae5d3c436895fe1a57acfd3dc5909013"
+    },
+    {
+      "bytes": 650770,
+      "path": "radar.zip",
+      "sha256": "6c1501387557555d8365e279d86f2f463aa5319e0f4ec2600a76883d009a49a0"
+    },
+    {
+      "bytes": 921042,
+      "path": "saas.zip",
+      "sha256": "3d6fcc99ba36d8dd034a05d996c200dc60930fc29dfa5434be47c84edf2fd8dd"
+    }
+  ],
+  "platform": "linux-x86_64",
+  "product": "fangcun",
+  "schema": "offline-release/v1",
+  "total_bytes": 235945920,
+  "version": "1.1.0"
+}
